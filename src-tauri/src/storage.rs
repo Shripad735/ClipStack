@@ -132,6 +132,7 @@ impl Storage {
             ("paste_on_select", bool_to_string(settings.paste_on_select)),
             ("hide_after_copy", bool_to_string(settings.hide_after_copy)),
             ("show_on_launch", bool_to_string(settings.show_on_launch)),
+            ("theme", settings.theme.clone()),
         ];
 
         for (key, value) in defaults {
@@ -156,6 +157,7 @@ impl Storage {
         let paste_on_select = self.get_setting_bool("paste_on_select")?;
         let hide_after_copy = self.get_setting_bool("hide_after_copy")?;
         let show_on_launch = self.get_setting_bool("show_on_launch")?;
+        let theme = self.get_setting_string("theme")?;
 
         if let Some(value) = history_limit {
             settings.history_limit = value;
@@ -177,6 +179,9 @@ impl Storage {
         }
         if let Some(value) = show_on_launch {
             settings.show_on_launch = value;
+        }
+        if let Some(value) = theme {
+            settings.theme = value;
         }
 
         Ok(settings.sanitized())
@@ -236,6 +241,13 @@ impl Storage {
                 "INSERT INTO settings(key, value) VALUES('show_on_launch', ?1)
                  ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 [bool_to_string(settings.show_on_launch)],
+            )
+            .map_err(|error| error.to_string())?;
+        transaction
+            .execute(
+                "INSERT INTO settings(key, value) VALUES('theme', ?1)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [settings.theme.clone()],
             )
             .map_err(|error| error.to_string())?;
 
@@ -631,6 +643,15 @@ impl Storage {
         }
     }
 
+    fn get_setting_string(&self, key: &str) -> Result<Option<String>, String> {
+        self.connection
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .optional()
+            .map_err(|error| error.to_string())
+    }
+
     fn get_setting_bool(&self, key: &str) -> Result<Option<bool>, String> {
         let value: Option<String> = self
             .connection
@@ -907,6 +928,7 @@ mod tests {
             paste_on_select: true,
             hide_after_copy: true,
             show_on_launch: true,
+            theme: "dark".to_string(),
         };
 
         let base = current_timestamp_ms();
@@ -971,6 +993,7 @@ mod tests {
             paste_on_select: true,
             hide_after_copy: true,
             show_on_launch: true,
+            theme: "dark".to_string(),
         };
 
         storage.cleanup(&settings).expect("cleanup");

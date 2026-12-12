@@ -4,8 +4,6 @@ export type EntryFilter = "all" | "text" | "code" | "url" | "email" | "path" | "
 
 export type EntryType = Exclude<EntryFilter, "all">;
 
-export type SortMode = "recent" | "top";
-
 /** Single shared classifier: mirrors the row badge logic exactly. */
 export function getEntryType(item: ClipboardEntry): EntryType {
   if (item.kind === "image") {

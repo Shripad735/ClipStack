@@ -380,6 +380,33 @@ pub fn restart_app(_app: AppHandle) {
     runtime::restart("user-request");
 }
 
+/// Opens ClipStack's GitHub release page in the default browser. Only URLs
+/// under this repository's releases are accepted, so the frontend can never
+/// turn this into a general-purpose URL opener.
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    let allowed = url == "https://github.com/Shripad735/ClipStack/releases/latest"
+        || url.starts_with("https://github.com/Shripad735/ClipStack/releases/");
+    if !allowed {
+        return Err("only ClipStack release URLs can be opened".to_string());
+    }
+
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer")
+            .arg(&url)
+            .spawn()
+            .map_err(|error| error.to_string())?;
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = url;
+        Err("opening URLs is only supported on Windows builds".to_string())
+    }
+}
+
 fn set_clipboard(entry: &ClipboardEntry) -> Result<(), String> {
     let mut clipboard = Clipboard::new().map_err(|error| error.to_string())?;
 

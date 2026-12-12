@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ClipStack",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "identifier": "com.clipstack.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -19,7 +19,7 @@
         "visible": false,
         "decorations": false,
         "transparent": false,
-        "backgroundColor": "#17191d",
+        "backgroundColor": "#101112",
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "resizable": false,

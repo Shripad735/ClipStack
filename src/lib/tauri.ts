@@ -15,6 +15,8 @@ export type ClipboardEntry = {
   copyCount: number;
 };
 
+export type AppTheme = "dark" | "light" | "system";
+
 export type AppSettings = {
   historyLimit: number;
   retentionDays: number;
@@ -23,6 +25,7 @@ export type AppSettings = {
   pasteOnSelect: boolean;
   hideAfterCopy: boolean;
   showOnLaunch: boolean;
+  theme: AppTheme;
 };
 
 export const defaultSettings: AppSettings = {
@@ -33,6 +36,7 @@ export const defaultSettings: AppSettings = {
   pasteOnSelect: true,
   hideAfterCopy: true,
   showOnLaunch: true,
+  theme: "dark",
 };
 
 const previewHistory: ClipboardEntry[] = [
@@ -280,5 +284,86 @@ export async function restartApplication() {
   }
 
   await invokeCommand("restart_app");
+}
+
+export const GITHUB_REPO = "Shripad735/ClipStack";
+
+export type UpdateCheckResult = {
+  status: "up-to-date" | "update-available";
+  currentVersion: string;
+  latestVersion: string;
+  releaseUrl: string;
+};
+
+function parseVersion(value: string): number[] {
+  return value
+    .trim()
+    .replace(/^v/i, "")
+    .split(/[.+-]/)
+    .map((part) => Number.parseInt(part, 10) || 0);
+}
+
+/** Returns a positive number when `latest` is newer than `current`. */
+export function compareVersions(current: string, latest: string): number {
+  const a = parseVersion(current);
+  const b = parseVersion(latest);
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i += 1) {
+    const diff = (b[i] ?? 0) - (a[i] ?? 0);
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+  return 0;
+}
+
+/** Checks GitHub's latest-release API and compares it with the running version. */
+export async function checkForUpdates(
+  currentVersion: string,
+): Promise<UpdateCheckResult> {
+  const response = await fetch(
+    `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+    { headers: { Accept: "application/vnd.github+json" } },
+  );
+  if (!response.ok) {
+    throw new Error(
+      response.status === 404
+        ? "No published release found on GitHub yet."
+        : `GitHub returned ${response.status} while checking for updates.`,
+    );
+  }
+
+  const data = (await response.json()) as {
+    tag_name?: unknown;
+    html_url?: unknown;
+  };
+  const latestVersion = String(data.tag_name ?? "").replace(/^v/i, "");
+  if (!latestVersion) {
+    throw new Error("GitHub did not report a version for the latest release.");
+  }
+  const releaseUrl =
+    typeof data.html_url === "string" && data.html_url
+      ? data.html_url
+      : `https://github.com/${GITHUB_REPO}/releases/latest`;
+
+  return {
+    status:
+      compareVersions(currentVersion, latestVersion) > 0
+        ? "update-available"
+        : "up-to-date",
+    currentVersion,
+    latestVersion,
+    releaseUrl,
+  };
+}
+
+/** Opens a URL in the user's default browser (validated on the Rust side). */
+export async function openExternalUrl(url: string) {
+  if (!isTauriRuntime()) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+
+  await invokeCommand("open_external_url", { url });
 }
 

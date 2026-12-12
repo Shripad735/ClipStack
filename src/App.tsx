@@ -14,7 +14,7 @@ import { SearchInput } from "./components/SearchInput";
 import { SnippetsPanel } from "./components/SnippetsPanel";
 import { useClipboardHistory } from "./hooks/useClipboardHistory";
 import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
-import { getEntryType, type EntryFilter, type SortMode } from "./lib/entryType";
+import { getEntryType, type EntryFilter } from "./lib/entryType";
 import {
   desktopListen,
   fetchRuntimeInfo,
@@ -64,7 +64,6 @@ function App() {
   const [snippetCount, setSnippetCount] = useState(() => readSnippetCount());
   const [typeFilter, setTypeFilter] = useState<EntryFilter>("all");
   const [pinnedOnly, setPinnedOnly] = useState(false);
-  const [sortMode, setSortMode] = useState<SortMode>("recent");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const showToast = (msg: string) => {
@@ -104,34 +103,19 @@ function App() {
         ? searched
         : searched.filter((item) => getEntryType(item) === typeFilter);
 
-    const pinned =
-      pinnedOnly ? typed.filter((item) => item.pinned) : typed;
-
-    if (sortMode === "top") {
-      return [...pinned].sort(
-        (a, b) => b.copyCount - a.copyCount || b.createdAt - a.createdAt,
-      );
-    }
-    return pinned;
-  }, [fuse, history, normalizedQuery, typeFilter, pinnedOnly, sortMode]);
+    return pinnedOnly ? typed.filter((item) => item.pinned) : typed;
+  }, [fuse, history, normalizedQuery, typeFilter, pinnedOnly]);
 
   const historyGrouped =
-    normalizedQuery.length === 0 &&
-    typeFilter === "all" &&
-    !pinnedOnly &&
-    sortMode === "recent";
+    normalizedQuery.length === 0 && typeFilter === "all" && !pinnedOnly;
 
   const historyFiltersActive =
-    normalizedQuery.length > 0 ||
-    typeFilter !== "all" ||
-    pinnedOnly ||
-    sortMode !== "recent";
+    normalizedQuery.length > 0 || typeFilter !== "all" || pinnedOnly;
 
   const handleClearHistoryFilters = useEffectEvent(() => {
     setQuery("");
     setTypeFilter("all");
     setPinnedOnly(false);
-    setSortMode("recent");
   });
 
   const handleSelect = useEffectEvent(async (id: number) => {
@@ -208,7 +192,38 @@ function App() {
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [normalizedQuery, typeFilter, pinnedOnly, sortMode, setSelectedIndex]);
+  }, [normalizedQuery, typeFilter, pinnedOnly, setSelectedIndex]);
+
+  // Resolve the Appearance setting (Dark / Light / System) onto
+  // <html data-theme>, and mirror the raw choice to localStorage so the
+  // correct theme is applied before first paint on the next launch.
+  useEffect(() => {
+    const applyTheme = () => {
+      const resolved =
+        settings.theme === "light"
+          ? "light"
+          : settings.theme === "system"
+            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light"
+            : "dark";
+      document.documentElement.dataset.theme = resolved;
+    };
+
+    applyTheme();
+    try {
+      localStorage.setItem("clipstack.theme.v1", settings.theme);
+    } catch {
+      // Storage can be unavailable in preview; the in-memory theme still applies.
+    }
+
+    if (settings.theme !== "system") {
+      return;
+    }
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    media.addEventListener("change", applyTheme);
+    return () => media.removeEventListener("change", applyTheme);
+  }, [settings.theme]);
 
   // Keep the Snippets tab badge in sync with the panel's localStorage store.
   useEffect(() => {
@@ -429,8 +444,6 @@ function App() {
             onTypeChange={setTypeFilter}
             pinnedOnly={pinnedOnly}
             onPinnedToggle={() => setPinnedOnly((current) => !current)}
-            sortMode={sortMode}
-            onSortChange={setSortMode}
           />
           <HistoryList
             items={filteredHistory}

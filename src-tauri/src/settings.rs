@@ -13,6 +13,14 @@ pub struct AppSettings {
     pub paste_on_select: bool,
     pub hide_after_copy: bool,
     pub show_on_launch: bool,
+    /// "dark", "light" or "system" (settings written before this field
+    /// existed have no theme key in storage and load as the default).
+    #[serde(default = "default_theme")]
+    pub theme: String,
+}
+
+fn default_theme() -> String {
+    "dark".to_string()
 }
 
 impl Default for AppSettings {
@@ -25,6 +33,7 @@ impl Default for AppSettings {
             paste_on_select: true,
             hide_after_copy: true,
             show_on_launch: true,
+            theme: default_theme(),
         }
     }
 }
@@ -39,6 +48,10 @@ impl AppSettings {
             paste_on_select: self.paste_on_select,
             hide_after_copy: self.hide_after_copy,
             show_on_launch: self.show_on_launch,
+            theme: match self.theme.as_str() {
+                "light" | "system" => self.theme,
+                _ => default_theme(),
+            },
         }
     }
 }

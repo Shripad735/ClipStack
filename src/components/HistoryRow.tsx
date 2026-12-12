@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ClipboardEntry } from "../lib/tauri";
 import { getEntryType } from "../lib/entryType";
-import {
-  resolveClipboardImageSrc,
-  revealImageItem,
-  saveImageItem,
-} from "../lib/tauri";
-import { ImageZoomModal } from "./ImageZoomModal";
+import { resolveClipboardImageSrc } from "../lib/tauri";
 
 type HistoryRowProps = {
   item: ClipboardEntry;
@@ -201,7 +196,6 @@ export function HistoryRow({
   onDelete,
   onTogglePin,
   onToggleExpand,
-  onStatus,
 }: HistoryRowProps) {
   const meta = contentTypeMeta(item);
   const createdLabel = formatRelativeAge(item.createdAt);
@@ -209,69 +203,27 @@ export function HistoryRow({
   const imageSrc = resolveClipboardImageSrc(item.imagePath, item.content);
   const imageDimensions = formatImageDimensions(item);
   const [imageFailed, setImageFailed] = useState(false);
-  const [isZoomOpen, setIsZoomOpen] = useState(false);
-  const [isImageBusy, setIsImageBusy] = useState(false);
 
   useEffect(() => {
     setImageFailed(false);
   }, [imageSrc, item.id]);
 
-  useEffect(() => {
-    if (item.kind !== "image") {
-      setIsZoomOpen(false);
-    }
-  }, [item.kind, item.id]);
-
-  // When expanded, row clicks must not copy: the user is selecting text.
+  // Clicking a row pastes it — for images too. There is no open/zoom step:
+  // mouse click and Enter behave identically. The one exception is an
+  // expanded text row, where clicks must not copy while the user is
+  // selecting text to read or grab a fragment.
   const handleRowClick = () => {
-    if (isExpanded) {
+    if (item.kind === "image") {
+      onSelect();
       return;
     }
-    if (item.kind === "image") {
-      setIsZoomOpen(true);
+    if (isExpanded) {
       return;
     }
     onSelect();
   };
 
-  const handleSaveImage = async () => {
-    if (isImageBusy) {
-      return;
-    }
-    setIsImageBusy(true);
-    try {
-      const outputPath = await saveImageItem(item.id);
-      onStatus(`Saved image to ${outputPath}`);
-    } catch (saveError) {
-      onStatus(
-        saveError instanceof Error ? saveError.message : "Unable to save image.",
-      );
-    } finally {
-      setIsImageBusy(false);
-    }
-  };
-
-  const handleRevealImage = async () => {
-    if (isImageBusy) {
-      return;
-    }
-    setIsImageBusy(true);
-    try {
-      await revealImageItem(item.id);
-      onStatus("Revealed image file in Explorer.");
-    } catch (revealError) {
-      onStatus(
-        revealError instanceof Error
-          ? revealError.message
-          : "Unable to reveal image file.",
-      );
-    } finally {
-      setIsImageBusy(false);
-    }
-  };
-
   return (
-    <>
     <article
       id={String(item.id)}
       className={rowClassName}
@@ -300,31 +252,17 @@ export function HistoryRow({
           {isExpanded ? <span className="pill pill-muted">Preview</span> : null}
         </div>
         <div className="history-row-actions">
-          {item.kind === "image" ? (
-            <button
-              type="button"
-              className="icon-button"
-              title="Open full-size zoom"
-              onClick={(event) => {
-                event.stopPropagation();
-                setIsZoomOpen(true);
-              }}
-            >
-              Zoom
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="icon-button"
-              title={isExpanded ? "Collapse preview (Space/Esc)" : "Expand preview (Space)"}
-              onClick={(event) => {
-                event.stopPropagation();
-                onToggleExpand();
-              }}
-            >
-              {isExpanded ? "Less" : "More"}
-            </button>
-          )}
+          <button
+            type="button"
+            className="icon-button"
+            title={isExpanded ? "Collapse preview (Space/Esc)" : "Expand preview (Space)"}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleExpand();
+            }}
+          >
+            {isExpanded ? "Less" : "More"}
+          </button>
           {isExpanded ? (
             <button
               type="button"
@@ -363,40 +301,30 @@ export function HistoryRow({
 
       <div
         className="history-row-content-wrapper"
-        onClick={isExpanded ? (event) => event.stopPropagation() : undefined}
+        onClick={
+          isExpanded && item.kind !== "image"
+            ? (event) => event.stopPropagation()
+            : undefined
+        }
       >
         {item.kind === "image" ? (
           <div
-            className="history-image-preview-shell history-image-zoomable"
-            role="button"
-            tabIndex={0}
-            title="Click to zoom"
-            onClick={(event) => {
-              event.stopPropagation();
-              setIsZoomOpen(true);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.stopPropagation();
-                setIsZoomOpen(true);
-              }
-            }}
+            className="history-image-preview-shell"
+            title="Click to paste this image"
           >
             {imageSrc && !imageFailed ? (
-              <>
-                <img
-                  className="history-image-preview"
-                  src={imageSrc}
-                  alt={
-                    imageDimensions
-                      ? `Clipboard image ${imageDimensions}`
-                      : "Clipboard image preview"
-                  }
-                  loading="lazy"
-                  onError={() => setImageFailed(true)}
-                />
-                <span className="history-image-zoom-hint">Click to zoom</span>
-              </>
+              <img
+                className="history-image-preview"
+                src={imageSrc}
+                alt={
+                  imageDimensions
+                    ? `Clipboard image ${imageDimensions}`
+                    : "Clipboard image preview"
+                }
+                loading="lazy"
+                draggable={false}
+                onError={() => setImageFailed(true)}
+              />
             ) : (
               <div
                 className="history-image-placeholder"
@@ -417,17 +345,5 @@ export function HistoryRow({
         )}
       </div>
     </article>
-    {isZoomOpen && item.kind === "image" ? (
-      <ImageZoomModal
-        imageSrc={imageSrc}
-        dimensionsLabel={imageDimensions}
-        itemId={item.id}
-        isBusy={isImageBusy}
-        onClose={() => setIsZoomOpen(false)}
-        onSave={() => void handleSaveImage()}
-        onReveal={() => void handleRevealImage()}
-      />
-    ) : null}
-  </>
   );
 }

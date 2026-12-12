@@ -10,6 +10,7 @@ lerna-debug.log*
 commands.md
 
 node_modules
+.acl-recovery/
 dist
 dist-ssr
 *.local

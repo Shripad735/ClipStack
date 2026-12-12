@@ -1,12 +1,10 @@
-import type { EntryFilter, SortMode } from "../lib/entryType";
+import type { EntryFilter } from "../lib/entryType";
 
 type FilterBarProps = {
   activeType: EntryFilter;
   onTypeChange: (next: EntryFilter) => void;
   pinnedOnly: boolean;
   onPinnedToggle: () => void;
-  sortMode: SortMode;
-  onSortChange: (next: SortMode) => void;
 };
 
 const TYPE_FILTERS: Array<{ value: EntryFilter; label: string; title: string }> = [
@@ -24,11 +22,9 @@ export function FilterBar({
   onTypeChange,
   pinnedOnly,
   onPinnedToggle,
-  sortMode,
-  onSortChange,
 }: FilterBarProps) {
   return (
-    <div className="filter-bar" role="toolbar" aria-label="Filter and sort history">
+    <div className="filter-bar" role="toolbar" aria-label="Filter history">
       <div className="filter-chips" role="group" aria-label="Filter by type">
         {TYPE_FILTERS.map((filter) => (
           <button
@@ -58,28 +54,6 @@ export function FilterBar({
             />
           </svg>
           Pinned
-        </button>
-      </div>
-      <div className="sort-segment" role="group" aria-label="Sort history">
-        <button
-          type="button"
-          className={`sort-option${sortMode === "recent" ? " sort-option-active" : ""}`}
-          aria-pressed={sortMode === "recent"}
-          title="Most recent first"
-          onClick={() => onSortChange("recent")}
-          tabIndex={-1}
-        >
-          Recent
-        </button>
-        <button
-          type="button"
-          className={`sort-option${sortMode === "top" ? " sort-option-active" : ""}`}
-          aria-pressed={sortMode === "top"}
-          title="Most pasted first"
-          onClick={() => onSortChange("top")}
-          tabIndex={-1}
-        >
-          Top
         </button>
       </div>
     </div>

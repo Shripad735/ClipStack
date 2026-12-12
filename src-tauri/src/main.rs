@@ -215,7 +215,8 @@ fn main() {
             commands::heartbeat,
             commands::get_runtime_info,
             commands::open_logs_folder,
-            commands::restart_app
+            commands::restart_app,
+            commands::open_external_url
         ])
         .run(tauri::generate_context!());
 

@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import type { PropsWithChildren } from "react";
-import type { AppSettings, RuntimeInfo } from "../lib/tauri";
-import { hideOverlay } from "../lib/tauri";
+import type { AppSettings, AppTheme, RuntimeInfo } from "../lib/tauri";
+import {
+  checkForUpdates,
+  hideOverlay,
+  openExternalUrl,
+  type UpdateCheckResult,
+} from "../lib/tauri";
 
 type OverlayShellProps = PropsWithChildren<{
   itemCount: number;
@@ -138,6 +143,41 @@ export function OverlayShell({
     setRetentionDaysDraft(String(settings.retentionDays));
   }, [settings.retentionDays]);
 
+  const [updateCheck, setUpdateCheck] = useState<
+    | { kind: "idle" }
+    | { kind: "checking" }
+    | { kind: "done"; result: UpdateCheckResult }
+    | { kind: "error"; message: string }
+  >({ kind: "idle" });
+
+  const currentVersion = runtimeInfo?.version ?? "1.2.6";
+
+  const handleCheckForUpdates = async () => {
+    setUpdateCheck({ kind: "checking" });
+    try {
+      const result = await checkForUpdates(currentVersion);
+      setUpdateCheck({ kind: "done", result });
+    } catch (checkError) {
+      setUpdateCheck({
+        kind: "error",
+        message:
+          checkError instanceof Error
+            ? checkError.message
+            : "Unable to check for updates.",
+      });
+    }
+  };
+
+  const handleOpenRelease = (url: string) => {
+    void openExternalUrl(url).catch(() => undefined);
+  };
+
+  const themeOptions: Array<{ value: AppTheme; label: string }> = [
+    { value: "dark", label: "Dark" },
+    { value: "light", label: "Light" },
+    { value: "system", label: "System" },
+  ];
+
   const commitHistoryLimit = () => {
     const parsed = Number.parseInt(historyLimitDraft, 10);
     const next = Number.isFinite(parsed)
@@ -230,6 +270,76 @@ export function OverlayShell({
 
         {isSettingsOpen ? (
           <section className="settings-panel" aria-label="ClipStack settings">
+            <section className="settings-card" aria-labelledby="settings-appearance-title">
+              <div className="settings-card-head">
+                <h2 id="settings-appearance-title">Appearance</h2>
+                <p>Pick a solid dark theme, a solid light theme, or follow Windows.</p>
+              </div>
+              <div className="segmented-control" role="group" aria-label="Theme">
+                {themeOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`segmented-option${settings.theme === option.value ? " segmented-option-active" : ""}`}
+                    aria-pressed={settings.theme === option.value}
+                    onClick={() =>
+                      onSettingsChange({ ...settings, theme: option.value })
+                    }
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="settings-card" aria-labelledby="settings-updates-title">
+              <div className="settings-card-head">
+                <h2 id="settings-updates-title">Updates</h2>
+                <p>
+                  ClipStack v{currentVersion} — check GitHub for the latest
+                  release.
+                </p>
+              </div>
+              <button
+                className="ghost-button settings-wide-button"
+                type="button"
+                disabled={updateCheck.kind === "checking"}
+                onClick={() => void handleCheckForUpdates()}
+              >
+                {updateCheck.kind === "checking"
+                  ? "Checking for updates…"
+                  : "Check for updates"}
+              </button>
+              {updateCheck.kind === "done" &&
+                updateCheck.result.status === "up-to-date" ? (
+                <p className="update-status" role="status">
+                  You are up to date — v{updateCheck.result.currentVersion} is
+                  the latest release.
+                </p>
+              ) : null}
+              {updateCheck.kind === "done" &&
+                updateCheck.result.status === "update-available" ? (
+                <>
+                  <p className="update-status update-status-available" role="status">
+                    Update available: v{updateCheck.result.latestVersion} is
+                    out (you have v{updateCheck.result.currentVersion}).
+                  </p>
+                  <button
+                    className="ghost-button settings-wide-button"
+                    type="button"
+                    onClick={() => handleOpenRelease(updateCheck.result.releaseUrl)}
+                  >
+                    Open the latest release on GitHub
+                  </button>
+                </>
+              ) : null}
+              {updateCheck.kind === "error" ? (
+                <p className="update-status update-status-error" role="status">
+                  {updateCheck.message}
+                </p>
+              ) : null}
+            </section>
+
             <section className="settings-card" aria-labelledby="settings-storage-title">
               <div className="settings-card-head">
                 <h2 id="settings-storage-title">Storage</h2>
