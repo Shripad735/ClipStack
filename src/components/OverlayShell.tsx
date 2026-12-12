@@ -150,7 +150,7 @@ export function OverlayShell({
     | { kind: "error"; message: string }
   >({ kind: "idle" });
 
-  const currentVersion = runtimeInfo?.version ?? "1.2.6";
+  const currentVersion = runtimeInfo?.version ?? "1.2.7";
 
   const handleCheckForUpdates = async () => {
     setUpdateCheck({ kind: "checking" });

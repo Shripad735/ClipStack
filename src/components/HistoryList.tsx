@@ -118,16 +118,14 @@ export function HistoryList({
       <div className="empty-state">
         {filtersActive ? (
           <>
-            <p>No matches for these filters.</p>
-            <span>
-              Try a different search term or filter combination.
-            </span>
+            <p>No matches for this search.</p>
+            <span>Try a different search term.</span>
             <button
               type="button"
               className="ghost-button"
               onClick={onClearFilters}
             >
-              Clear search &amp; filters
+              Clear search
             </button>
           </>
         ) : (

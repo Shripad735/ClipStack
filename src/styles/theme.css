@@ -550,58 +550,6 @@ mark {
     color: var(--accent);
 }
 
-.filter-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.filter-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    flex: 1;
-    min-width: 0;
-}
-
-.filter-chip {
-    flex-shrink: 0;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--wash-faint);
-    color: var(--text-soft);
-    font-size: 0.72rem;
-    padding: 5px 10px;
-    white-space: nowrap;
-    transition:
-        border-color 120ms ease,
-        background 120ms ease,
-        color 120ms ease;
-}
-
-.filter-chip:hover {
-    border-color: var(--border-strong);
-    background: var(--wash-strong);
-    color: var(--text-strong);
-}
-
-.filter-chip-active {
-    border-color: rgba(123, 216, 143, 0.55);
-    background: var(--accent-soft);
-    color: var(--accent);
-}
-
-.filter-chip-pin {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.filter-pin-icon {
-    width: 12px;
-    height: 12px;
-}
-
 /* Segmented control used by the Appearance setting (Dark / Light / System). */
 .segmented-control {
     display: flex;

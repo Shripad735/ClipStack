@@ -8,13 +8,11 @@ import {
   useState,
 } from "react";
 import { HistoryList } from "./components/HistoryList";
-import { FilterBar } from "./components/FilterBar";
 import { OverlayShell } from "./components/OverlayShell";
 import { SearchInput } from "./components/SearchInput";
 import { SnippetsPanel } from "./components/SnippetsPanel";
 import { useClipboardHistory } from "./hooks/useClipboardHistory";
 import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
-import { getEntryType, type EntryFilter } from "./lib/entryType";
 import {
   desktopListen,
   fetchRuntimeInfo,
@@ -62,8 +60,6 @@ function App() {
   const [runtimeInfo, setRuntimeInfo] = useState<RuntimeInfo | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [snippetCount, setSnippetCount] = useState(() => readSnippetCount());
-  const [typeFilter, setTypeFilter] = useState<EntryFilter>("all");
-  const [pinnedOnly, setPinnedOnly] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const showToast = (msg: string) => {
@@ -98,24 +94,17 @@ function App() {
           : fuse.search(normalizedQuery).map((match) => match.item);
     }
 
-    const typed =
-      typeFilter === "all"
-        ? searched
-        : searched.filter((item) => getEntryType(item) === typeFilter);
+    return searched;
+  }, [fuse, history, normalizedQuery]);
 
-    return pinnedOnly ? typed.filter((item) => item.pinned) : typed;
-  }, [fuse, history, normalizedQuery, typeFilter, pinnedOnly]);
+  // With no search text the list is grouped Pinned / Today / Earlier;
+  // while searching it is a flat result list.
+  const historyGrouped = normalizedQuery.length === 0;
 
-  const historyGrouped =
-    normalizedQuery.length === 0 && typeFilter === "all" && !pinnedOnly;
-
-  const historyFiltersActive =
-    normalizedQuery.length > 0 || typeFilter !== "all" || pinnedOnly;
+  const historyFiltersActive = normalizedQuery.length > 0;
 
   const handleClearHistoryFilters = useEffectEvent(() => {
     setQuery("");
-    setTypeFilter("all");
-    setPinnedOnly(false);
   });
 
   const handleSelect = useEffectEvent(async (id: number) => {
@@ -192,7 +181,7 @@ function App() {
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [normalizedQuery, typeFilter, pinnedOnly, setSelectedIndex]);
+  }, [normalizedQuery, setSelectedIndex]);
 
   // Resolve the Appearance setting (Dark / Light / System) onto
   // <html data-theme>, and mirror the raw choice to localStorage so the
@@ -438,12 +427,6 @@ function App() {
             onChange={setQuery}
             onClear={() => setQuery("")}
             onKeyDown={onKeyDown}
-          />
-          <FilterBar
-            activeType={typeFilter}
-            onTypeChange={setTypeFilter}
-            pinnedOnly={pinnedOnly}
-            onPinnedToggle={() => setPinnedOnly((current) => !current)}
           />
           <HistoryList
             items={filteredHistory}
